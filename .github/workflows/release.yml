@@ -1,0 +1,48 @@
+# Builds the MailMind Windows installer (Windows 10 and 11) and attaches it to a DRAFT GitHub Release.
+# Run it from the Actions tab ("Run workflow") or push a tag such as v0.1.0.
+#
+# macOS is built locally (`npm run tauri build`). To add Linux later, add a job like this one on
+# `ubuntu-22.04` (WebKitGTK 4.1 needs 22.04+) after installing:
+#   libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf
+name: release-windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: "MailMind v__VERSION__"
+          releaseBody: "Windows 10/11 installer. macOS: build locally. See README for install notes."
+          releaseDraft: true
+          prerelease: false
+          # Windows 10 and newer; installer is per-user and fetches WebView2 if it is missing.
+          args: --bundles nsis,msi
