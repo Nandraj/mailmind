@@ -60,6 +60,8 @@ export default function MailView({ accounts, prefs, goto, reloadTick }: Props) {
   const [listLoading, setListLoading] = useState(true);
   const [reload, setReload] = useState(0);
   const [leaving, setLeaving] = useState<Set<number>>(new Set());
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [selected, setSelected] = useState<MessageDetail | null>(null);
   const [readerLoading, setReaderLoading] = useState(false);
@@ -149,6 +151,9 @@ export default function MailView({ accounts, prefs, goto, reloadTick }: Props) {
     }, 180);
     return () => { alive = false; clearTimeout(t); };
   }, [accountId, query, semantic, page, pageSize, reload, reloadTick, folder, toast]);
+
+  // A different folder / query / page / search mode is a different result set: drop the selection.
+  useEffect(() => { setPicked(new Set()); }, [accountId, query, semantic, page, folder]);
 
   const isDark = useMemo(() => document.documentElement.dataset.theme === "dark" ||
     (document.documentElement.dataset.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches), [prefs.mode]);
@@ -247,6 +252,29 @@ export default function MailView({ accounts, prefs, goto, reloadTick }: Props) {
       else setSelected(await api.getMessage(id));
       refresh();
     } catch (e) { toast("error", errText(e)); }
+  }
+
+  const allPicked = messages.length > 0 && messages.every((m) => picked.has(m.id));
+  function togglePick(id: number) {
+    setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  async function bulkAct(action: Action) {
+    const ids = messages.filter((m) => picked.has(m.id)).map((m) => m.id);
+    if (!ids.length || bulkBusy) return;
+    const n = ids.length, noun = `${n} message${n === 1 ? "" : "s"}`;
+    if (action === "trash" && !(await confirm({ title: `Move ${noun} to Trash?`, body: "They will go to your Trash folder. You can restore them from the Activity tab.", confirmLabel: "Move to Trash", danger: true }))) return;
+    setBulkBusy(true);
+    try {
+      const r = await api.applyActions(ids, action);
+      if (r.failed.length) toast("error", r.failed.join("; "));
+      if (r.done > 0) toast("success", `${LABEL[action]}: ${r.done} message${r.done === 1 ? "" : "s"}` + (["archive", "trash"].includes(action) ? " · undo in Activity" : ""));
+      if (["archive", "trash"].includes(action)) {
+        await animateOut(ids);
+        if (selected && ids.includes(selected.id)) setSelected(null);
+      } else if (selected && ids.includes(selected.id)) setSelected(await api.getMessage(selected.id));
+      setPicked(new Set());
+      refresh();
+    } catch (e) { toast("error", errText(e)); } finally { setBulkBusy(false); }
   }
 
   async function handleUnsub(o: UnsubOutcome) {
@@ -398,6 +426,22 @@ export default function MailView({ accounts, prefs, goto, reloadTick }: Props) {
           </div>
         )}
 
+        {messages.length > 0 && (
+          <div className={`bulkbar ${picked.size ? "on" : ""}`}>
+            <label className="bulk-all" title="Select all results shown">
+              <input type="checkbox" checked={allPicked} onChange={() => setPicked(allPicked ? new Set() : new Set(messages.map((m) => m.id)))} />
+              <span>{picked.size ? `${picked.size} selected` : semantic && query.trim().length > 2 ? "Select search results" : "Select all"}</span>
+            </label>
+            {picked.size > 0 && (<>
+              <button className="btn btn-sm" disabled={bulkBusy} onClick={() => bulkAct("mark_read")}><MailOpen size={14} />Read</button>
+              <button className="btn btn-sm" disabled={bulkBusy} onClick={() => bulkAct("mark_unread")}><Mail size={14} />Unread</button>
+              {folder !== "archive" && folder !== "trash" && <button className="btn btn-sm" disabled={bulkBusy} onClick={() => bulkAct("archive")}><Archive size={14} />Archive</button>}
+              {folder !== "trash" && <button className="btn btn-sm" disabled={bulkBusy} onClick={() => bulkAct("trash")}><Trash2 size={14} />Trash</button>}
+              <button className="icon-btn" aria-label="Clear selection" onClick={() => setPicked(new Set())}><X size={14} /></button>
+            </>)}
+          </div>
+        )}
+
         <ul className="messages">
           {listLoading && messages.length === 0 && Array.from({ length: 8 }).map((_, i) => (
             <li key={i} className="skeleton-row"><div className="sk sk-line w40" /><div className="sk sk-line w80" /><div className="sk sk-line w60" /></li>
@@ -405,8 +449,10 @@ export default function MailView({ accounts, prefs, goto, reloadTick }: Props) {
           {messages.map((m, i) => (
             <li key={m.id}
               style={{ animationDelay: `${Math.min(i, 12) * 18}ms` }}
-              className={`msg ${m.is_read ? "" : "unread"} ${selected?.id === m.id ? "active" : ""} ${leaving.has(m.id) ? "leaving" : ""}`}
+              className={`msg ${m.is_read ? "" : "unread"} ${selected?.id === m.id ? "active" : ""} ${leaving.has(m.id) ? "leaving" : ""} ${picked.has(m.id) ? "picked" : ""}`}
               onClick={() => open(m)}>
+              <input type="checkbox" className="pick" aria-label="Select message" checked={picked.has(m.id)}
+                onClick={(e) => e.stopPropagation()} onChange={() => togglePick(m.id)} />
               <span className="dot" aria-label={m.is_read ? "read" : "unread"} />
               <div className="msg-body">
                 <div className="row"><span className="from">{folder === "sent" || folder === "drafts" ? `To: ${m.to_addrs || "—"}` : m.from_name || m.from_addr}</span><span className="date">{fmtDate(m.date)}</span></div>

@@ -238,3 +238,10 @@ main { flex: 1; min-width: 0; height: 100%; overflow: hidden; }
 .attach-chip small { color: var(--muted); } .attach-chip .icon-btn { padding: 2px; }
 .attach-chip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .clip { color: var(--muted); margin-right: 4px; vertical-align: -1px; }
+
+/* bulk selection */
+.bulkbar { display: flex; gap: 6px; align-items: center; padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: 12px; flex-wrap: wrap; }
+.bulkbar.on { background: var(--accent-soft); }
+.bulk-all { display: flex; gap: 8px; align-items: center; cursor: pointer; margin-right: auto; color: var(--muted, inherit); }
+.pick { align-self: center; flex: none; cursor: pointer; margin: 0; }
+.msg.picked { background: var(--accent-soft); }

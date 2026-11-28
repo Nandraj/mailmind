@@ -1,5 +1,5 @@
 # Builds the MailMind Windows installer (Windows 10 and 11) and attaches it to a DRAFT GitHub Release.
-# Run it from the Actions tab ("Run workflow") or push a tag such as v0.1.0.
+# Run it from the Actions tab ("Run workflow") or push a tag such as v0.2.0.
 #
 # macOS is built locally (`npm run tauri build`). To add Linux later, add a job like this one on
 # `ubuntu-22.04` (WebKitGTK 4.1 needs 22.04+) after installing:

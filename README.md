@@ -44,7 +44,7 @@ Tests: `cd src-tauri && cargo test`.
 Each OS must be built on that OS (Tauri does not cross-compile desktop bundles).
 
 - **Locally:** `npm run tauri build` → bundles in `src-tauri/target/release/bundle/`.
-- **Windows:** push this folder to GitHub and run the **release-windows** workflow (Actions tab → *Run workflow*), or push a tag such as `v0.1.0`. It builds the installer and attaches it to a draft release.
+- **Windows:** push this folder to GitHub and run the **release-windows** workflow (Actions tab → *Run workflow*), or push a tag such as `v0.2.0`. It builds the installer and attaches it to a draft release.
 
 Building on Linux yourself (Ubuntu 22.04+) needs: `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf`.
 
